@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - "v*"
+  # release-data.yml calls this after tagging a data-only release.
+  workflow_call:
+    inputs:
+      tag:
+        description: "Tag to release (vX.Y.Z)"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -18,6 +25,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Set up Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
@@ -41,6 +49,7 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: ${{ inputs.tag || github.ref_name }}
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
