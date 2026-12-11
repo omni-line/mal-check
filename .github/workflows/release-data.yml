@@ -1,0 +1,86 @@
+name: release-data
+
+# A merged snapshot refresh (see update-data.yml) ships as a patch release, so
+# the binaries and pkg/maldb importers (omni-audit, through Dependabot) get the
+# new advisories without waiting for someone to cut a tag.
+#
+# Only data-only releases are automatic. If anything that ships changed since
+# the last tag, the job stops with a warning and a maintainer releases by hand.
+on:
+  push:
+    branches: [main]
+    paths:
+      - pkg/maldb/malicious.json.gz
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-data
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.next.outputs.tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Tag the next patch version
+        id: next
+        run: |
+          last=$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1 || true)
+          if [ -z "$last" ]; then
+            echo "::error::no vX.Y.Z tag to count from"
+            exit 1
+          fi
+          if [ -n "$(git tag --points-at HEAD)" ]; then
+            echo "HEAD is already tagged; nothing to do"
+            exit 0
+          fi
+          if git diff --quiet "$last" HEAD -- pkg/maldb/malicious.json.gz; then
+            echo "snapshot unchanged since $last; nothing to release"
+            exit 0
+          fi
+          # Workflows and Markdown don't ship; everything else does.
+          other=$(git diff --name-only "$last" HEAD -- . \
+            ':(exclude)pkg/maldb/malicious.json.gz' ':(exclude)pkg/maldb/meta.json' \
+            ':(exclude).github/' ':(exclude,glob)**/*.md')
+          if [ -n "$other" ]; then
+            {
+              echo "::warning::changes besides the snapshot since $last; release by hand"
+              echo "$other"
+            } >&2
+            exit 0
+          fi
+
+          IFS=. read -r major minor patch <<<"${last#v}"
+          tag="v${major}.${minor}.$((patch + 1))"
+          commit=$(jq -r .commit pkg/maldb/meta.json)
+          records=$(jq -r .records pkg/maldb/meta.json)
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$tag" -m "$tag: malicious-packages snapshot ${commit:0:12} (${records} records)"
+          git push origin "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Tagged $tag from $last" >> "$GITHUB_STEP_SUMMARY"
+
+  # A tag pushed with GITHUB_TOKEN does not start release.yml, so call it.
+  release:
+    needs: tag
+    if: needs.tag.outputs.tag != ''
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
