@@ -1,18 +1,18 @@
 {
-  "generated_at": "2026-12-15T02:02:37Z",
+  "generated_at": "2026-12-21T15:41:27Z",
   "source": "https://github.com/ossf/malicious-packages",
-  "commit": "8eca480a599f5d30291375d67c287284676a0187",
+  "commit": "ed2325585f495ba89ec790aff58a1d9ce7b340a2",
   "license": "Apache-2.0",
-  "records": 243155,
+  "records": 243448,
   "ecosystems": {
-    "cargo": 26,
+    "cargo": 29,
     "composer": 1,
-    "go": 22,
+    "go": 26,
     "maven": 2,
-    "npm": 225763,
+    "npm": 225957,
     "nuget": 786,
-    "pypi": 12156,
-    "rubygems": 4378,
+    "pypi": 12246,
+    "rubygems": 4380,
     "vscode": 21
   }
 }
