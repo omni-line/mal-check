@@ -63,11 +63,12 @@ jobs:
       - name: Build
         run: go build ./cmd/mal-check
 
-  test-macos:
-    # Only on main: GitHub often has no macOS runner available and cancels the
-    # job after 15 minutes, which would block pull requests.
-    if: github.event_name == 'push'
-    runs-on: macos-latest
+  # Cross-compile for macOS on Linux: GitHub often has no hosted macOS runner
+  # available and cancels the job after 15 minutes. The code has no
+  # darwin-specific files; the unix build files apply to darwin. This compiles
+  # and vets them, but does not run the tests on macOS.
+  darwin-cross:
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -75,20 +76,24 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          # Go 1.22 binaries lack LC_UUID and are rejected by current macOS dyld.
+          # Latest stable Go, the same toolchain release binaries are built with.
           go-version: stable
 
-      - name: Verify modules
-        run: go mod verify
-
-      - name: Vet
-        run: go vet ./...
-
-      - name: Test
-        run: go test -race -count=1 ./...
-
-      - name: Build
-        run: go build ./cmd/mal-check
+      - name: Cross-compile and vet for macOS
+        env:
+          CGO_ENABLED: "0"
+          GOOS: darwin
+        run: |
+          for arch in arm64 amd64; do
+            echo "darwin/$arch"
+            export GOARCH="$arch"
+            go vet ./...
+            go build ./...
+            # Compile the test binaries too, so darwin test code is linked.
+            for pkg in $(go list ./...); do
+              go test -c -o /dev/null "$pkg"
+            done
+          done
 
   lint:
     runs-on: ubuntu-latest
