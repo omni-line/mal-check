@@ -20,8 +20,9 @@ jobs:
         os: [ubuntu-latest]
         include:
           # Go 1.22 binaries lack LC_UUID and are rejected by current macOS dyld.
+          # Intel runner: macOS arm64 jobs are often cancelled for lack of capacity.
           - go-version: stable
-            os: macos-latest
+            os: macos-15-intel
           - go-version: "1.22.x"
             os: windows-latest
     steps:
